@@ -182,12 +182,14 @@ class OmadaApiConnection:
             for item in data:
                 yield item
 
-    async def iterate_pages_openapi(self, url: str, body: dict[str, Any] | None = None) -> AsyncIterable[dict[str, Any]]:
+    async def iterate_pages_openapi(
+        self, url: str, body: dict[str, Any] | None = None, page_size: int = _PAGE_SIZE
+    ) -> AsyncIterable[dict[str, Any]]:
         """Iterates all the entries of a paged endpoint using POST with JSON body (OpenAPI v2)"""
         request_body = {}
         if body is not None:
             request_body.update(body)
-        actual_page_size = _PAGE_SIZE
+        actual_page_size = page_size
 
         current_page = 1
         has_next = True

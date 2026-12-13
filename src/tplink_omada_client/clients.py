@@ -211,6 +211,16 @@ class OmadaWiredClient(OmadaConnectedClient):
     """Details of a wired connected client."""
 
     @property
+    def ap_mac(self) -> str | None:
+        """MAC address of the access point the wired client is connected to."""
+        return self._data.get("apMac")
+
+    @property
+    def ap_name(self) -> str | None:
+        """Name of the access point the wired client is connected to."""
+        return self._data.get("apName")
+
+    @property
     def dot1x_vlan(self) -> int:
         """Network name corresponding to the VLAN obtained by 802.1x D-VLAN"""
         return self._data.get("dot1xVlan", 0)
@@ -232,7 +242,7 @@ class OmadaWiredClient(OmadaConnectedClient):
 
     @property
     def port(self) -> int:
-        """Switch port client is connected to"""
+        """Device port client is connected to"""
         return self._data.get("port", -1)
 
     @property
