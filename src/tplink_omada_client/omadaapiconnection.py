@@ -232,17 +232,19 @@ class OmadaApiConnection:
             for item in data:
                 yield item
 
-    async def request(self, method: str, url: str, params=None, json=None, data: Payload | None = None) -> Any:
+    async def request(
+        self, method: str, url: str, params=None, json=None, data: Payload | None = None, *, omit_content_type: bool = False
+    ) -> Any:
         """Perform a request specific to the controlller, with authentication"""
 
         if not await self._check_login():
             await self.login()
 
         try:
-            return await self._do_request(method, url, params=params, json=json, data=data)
+            return await self._do_request(method, url, params=params, json=json, data=data, omit_content_type=omit_content_type)
         except (LoginFailed, LoginSessionClosed):
             await self.login()
-            return await self._do_request(method, url, params=params, json=json, data=data)
+            return await self._do_request(method, url, params=params, json=json, data=data, omit_content_type=omit_content_type)
 
     async def get_controller_version(self) -> AwesomeVersion:
         """Get the controller version as an AwesomeVersion object."""
@@ -251,7 +253,9 @@ class OmadaApiConnection:
             version, _ = await self._get_controller_info()
         return AwesomeVersion(version)
 
-    async def _do_request(self, method: str, url: str, params=None, json=None, data: Payload | None = None) -> Any:
+    async def _do_request(
+        self, method: str, url: str, params=None, json=None, data: Payload | None = None, *, omit_content_type: bool = False
+    ) -> Any:
         """Perform a request on the controller, and unpack the response."""
 
         session = await self._get_session()
@@ -271,6 +275,7 @@ class OmadaApiConnection:
                 url,
                 params=params,
                 headers=headers,
+                skip_auto_headers=("Content-Type",) if omit_content_type else None,
                 json=json,
                 data=data,
                 ssl=self._verify_ssl,

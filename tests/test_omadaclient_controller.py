@@ -5,6 +5,8 @@
 import asyncio
 from typing import Any
 
+import pytest
+from aiohttp import web
 from awesomeversion import AwesomeVersion
 
 from tplink_omada_client.definitions import (
@@ -34,7 +36,7 @@ class FakeApi:
         """Use the legacy endpoint for this controller test fixture."""
         return AwesomeVersion("6.2.10.17")
 
-    async def request(self, method: str, url: str, params=None, json=None, data=None):
+    async def request(self, method: str, url: str, params=None, json=None, data=None, *, omit_content_type=False):
         """Record requests and return the configured response."""
         self.requests.append((method, url, params, json, data))
         return self.response
@@ -83,6 +85,38 @@ def test_check_firmware_updates_uses_controller_update_info_endpoint():
     assert update_info.hardware is not None
     assert api.urls == ["api/v2/controller/notification/updateInfo"]
     assert api.requests == [("get", "api/v2/controller/notification/updateInfo", None, None, None)]
+
+
+@pytest.mark.asyncio
+async def test_reboot_omits_content_type_even_after_relogin(aiohttp_server):
+    """Omada requires an empty reboot POST without a Content-Type header."""
+    tokens = iter(("first", "second"))
+    reboots = []
+
+    async def info(request):
+        return web.json_response({"errorCode": 0, "result": {"controllerVer": "6.4.0.55", "omadacId": "controller"}})
+
+    async def login(request):
+        assert request.content_type == "application/json"
+        assert await request.json() == {"username": "user", "password": "pass"}
+        return web.json_response({"errorCode": 0, "result": {"token": next(tokens)}})
+
+    async def reboot(request):
+        reboots.append((request.headers["Csrf-Token"], request.headers.get("Content-Type"), await request.read()))
+        if len(reboots) == 1:
+            return web.Response(content_type="text/html")  # Omada's expired session response
+        return web.json_response({"errorCode": 0, "result": {"rebootTime": 90}})
+
+    app = web.Application()
+    app.router.add_get("/api/info", info)
+    app.router.add_post("/controller/api/v2/login", login)
+    app.router.add_post("/controller/api/v2/cmd/reboot", reboot)
+    server = await aiohttp_server(app)
+
+    async with OmadaClient(str(server.make_url("/")), "user", "pass") as client:
+        assert await client.reboot() == 90
+
+    assert reboots == [("first", None, b""), ("second", None, b"")]
 
 
 def test_install_controller_firmware_posts_target_version():

@@ -130,7 +130,8 @@ class OmadaClient:
         Returns the estimated number of seconds until the reboot finishes.
         """
         url = self._api.format_url("cmd/reboot")
-        result = await self._api.request("post", url)
+        # Omada rejects aiohttp's default application/octet-stream on this empty POST.
+        result = await self._api.request("post", url, omit_content_type=True)
 
         return result["rebootTime"]
 
